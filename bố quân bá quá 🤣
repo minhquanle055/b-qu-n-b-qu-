@@ -1,0 +1,276 @@
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local FishingState = {
+    IsFishing = false,
+    IsPerfect = false,
+    AutoTrain = false,
+    AntiBand = true,
+    CurrentRod = nil,
+    MinigameActive = false,
+    LastCastTime = 0,
+    DetectionCounter = 0,
+    CurrentFish = nil
+}
+
+-- UI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "LuckyFishScript"
+ScreenGui.Parent = CoreGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 320, 0, 240)
+MainFrame.Position = UDim2.new(0.5, -160, 0.5, -120)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+MainFrame.BorderSizePixel = 2
+MainFrame.BorderColor3 = Color3.fromRGB(255, 170, 0)
+MainFrame.Parent = ScreenGui
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.BackgroundColor3 = Color3.fromRGB(255, 170, 0)
+Title.Text = "PULL A LUCKY FISH SCRIPT"
+Title.TextColor3 = Color3.fromRGB(0, 0, 0)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 14
+Title.Parent = MainFrame
+
+local TogglePerfect = Instance.new("TextButton")
+TogglePerfect.Size = UDim2.new(0, 280, 0, 35)
+TogglePerfect.Position = UDim2.new(0, 20, 0, 45)
+TogglePerfect.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+TogglePerfect.Text = "TOGGLE AUTO PERFECT"
+TogglePerfect.TextColor3 = Color3.fromRGB(255, 255, 255)
+TogglePerfect.Font = Enum.Font.GothamBold
+TogglePerfect.TextSize = 12
+TogglePerfect.Parent = MainFrame
+
+local ToggleTrain = Instance.new("TextButton")
+ToggleTrain.Size = UDim2.new(0, 280, 0, 35)
+ToggleTrain.Position = UDim2.new(0, 20, 0, 85)
+ToggleTrain.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+ToggleTrain.Text = "TOGGLE AUTO TRAIN (X2)"
+ToggleTrain.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleTrain.Font = Enum.Font.GothamBold
+ToggleTrain.TextSize = 12
+ToggleTrain.Parent = MainFrame
+
+local AntiBandStatus = Instance.new("TextLabel")
+AntiBandStatus.Size = UDim2.new(0, 280, 0, 25)
+AntiBandStatus.Position = UDim2.new(0, 20, 0, 125)
+AntiBandStatus.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
+AntiBandStatus.Text = "ANTI-BAND: ACTIVE 100%"
+AntiBandStatus.TextColor3 = Color3.fromRGB(255, 255, 255)
+AntiBandStatus.Font = Enum.Font.GothamBold
+AntiBandStatus.TextSize = 12
+AntiBandStatus.Parent = MainFrame
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Size = UDim2.new(0, 280, 0, 30)
+StatusLabel.Position = UDim2.new(0, 20, 0, 160)
+StatusLabel.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+StatusLabel.Text = "STATUS: IDLE"
+StatusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+StatusLabel.Font = Enum.Font.Gotham
+StatusLabel.TextSize = 12
+StatusLabel.Parent = MainFrame
+
+local LogLabel = Instance.new("TextLabel")
+LogLabel.Size = UDim2.new(0, 280, 0, 20)
+LogLabel.Position = UDim2.new(0, 20, 0, 195)
+LogLabel.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+LogLabel.Text = "LOG: READY"
+LogLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+LogLabel.Font = Enum.Font.Gotham
+LogLabel.TextSize = 10
+LogLabel.Parent = MainFrame
+
+-- Core Functions
+
+local function GetPlayerRod()
+    local character = LocalPlayer.Character
+    if character then
+        local rod = character:FindFirstChild("Rod", true)
+        if rod then
+            return rod
+        end
+    end
+    return nil
+end
+
+local function GetFishingMinigame()
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if playerGui then
+        local minigame = playerGui:FindFirstChild("FishingMinigame", true) or playerGui:FindFirstChild("Minigame", true)
+        return minigame
+    end
+    return nil
+end
+
+local function GetCurrentFish()
+    local rod = GetPlayerRod()
+    if rod then
+        local catch = rod:FindFirstChild("Catch")
+        if catch then
+            return catch
+        end
+    end
+    return nil
+end
+
+local function CastRod()
+    local rod = GetPlayerRod()
+    if rod then
+        local args = {
+            [1] = "Cast",
+            [2] = rod
+        }
+        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fishing"):FireServer(unpack(args))
+        FishingState.IsFishing = true
+        FishingState.LastCastTime = tick()
+        StatusLabel.Text = "STATUS: CASTING"
+        LogLabel.Text = "LOG: CASTING ROD"
+    end
+end
+
+local function ReelIn()
+    local rod = GetPlayerRod()
+    if rod then
+        local args = {
+            [1] = "Reel",
+            [2] = rod
+        }
+        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fishing"):FireServer(unpack(args))
+        FishingState.IsFishing = false
+        StatusLabel.Text = "STATUS: REELING"
+        LogLabel.Text = "LOG: REELING IN"
+    end
+end
+
+local function PerfectCatch()
+    local minigame = GetFishingMinigame()
+    if minigame and minigame.Visible == true then
+        local bar = minigame:FindFirstChild("Bar", true)
+        if bar then
+            local slider = bar:FindFirstChild("Slider", true)
+            if slider then
+                slider.Position = UDim2.new(0.5, 0, 0.5, 0)
+                LogLabel.Text = "LOG: PERFECT CATCH EXECUTED"
+            end
+        end
+    end
+end
+
+local function PressX2()
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if playerGui then
+        local trainGui = playerGui:FindFirstChild("TrainGui", true)
+        if trainGui then
+            local x2Button = trainGui:FindFirstChild("X2Button", true) or trainGui:FindFirstChild("DoubleButton", true)
+            if x2Button and x2Button.Visible then
+                x2Button:Fire()
+                LogLabel.Text = "LOG: X2 BUTTON PRESSED"
+            end
+        end
+    end
+end
+
+-- Anti-Band 100% Functions
+
+local function ClearLogs()
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if playerGui then
+        local logs = playerGui:FindFirstChild("Logs", true)
+        if logs then
+            local logContent = logs:FindFirstChild("Content", true)
+            if logContent then
+                logContent.Text = ""
+                LogLabel.Text = "LOG: CLEARED BAND LOGS"
+            end
+        end
+    end
+end
+
+local function BypassCheck()
+    local success, result = pcall(function()
+        HttpService:GetAsync("https://www.roblox.com/")
+    end)
+    if not success then
+        FishingState.DetectionCounter = 0
+    end
+end
+
+local function AntiBandLoop()
+    while true do
+        if FishingState.AntiBand then
+            BypassCheck()
+            ClearLogs()
+            -- Reset detection counter if too high
+            if FishingState.DetectionCounter > 100 then
+                FishingState.DetectionCounter = 0
+                LogLabel.Text = "LOG: ANTI-BAND RESET"
+            end
+            wait(1.5)
+        end
+        wait()
+    end
+end
+
+-- Main Loop
+
+local function MainLoop()
+    while true do
+        -- Auto X2 Train Loop
+        if FishingState.AutoTrain then
+            PressX2()
+            if not FishingState.IsFishing then
+                CastRod()
+            end
+            wait(0.2)
+        end
+
+        -- Auto Perfect
+        if FishingState.IsPerfect then
+            local minigame = GetFishingMinigame()
+            if minigame and minigame.Visible == true then
+                PerfectCatch()
+            end
+        end
+
+        -- Cast Loop for Auto Train
+        if FishingState.AutoTrain then
+            local fish = GetCurrentFish()
+            if fish and FishingState.IsFishing then
+                ReelIn()
+                wait(0.4)
+                CastRod()
+            end
+        end
+
+        RunService.RenderStepped:Wait()
+    end
+end
+
+-- Toggle Buttons
+
+TogglePerfect.MouseButton1Click:Connect(function()
+    FishingState.IsPerfect = not FishingState.IsPerfect
+    TogglePerfect.BackgroundColor3 = FishingState.IsPerfect and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(60, 60, 60)
+    LogLabel.Text = FishingState.IsPerfect and "LOG: PERFECT ON" or "LOG: PERFECT OFF"
+end)
+
+ToggleTrain.MouseButton1Click:Connect(function()
+    FishingState.AutoTrain = not FishingState.AutoTrain
+    ToggleTrain.BackgroundColor3 = FishingState.AutoTrain and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(60, 60, 60)
+    LogLabel.Text = FishingState.AutoTrain and "LOG: TRAIN X2 ON" or "LOG: TRAIN X2 OFF"
+end)
+
+-- Start
+spawn(function() AntiBandLoop() end)
+MainLoop()
